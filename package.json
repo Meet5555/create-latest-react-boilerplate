@@ -21,17 +21,21 @@
     "start": "tsx bin/cli.ts",
     "format": "prettier --write .",
     "lint": "eslint --fix .",
+    "lint:ci": "eslint --max-warnings=0 .",
     "clean": "rimraf dist",
     "delete": "rimraf",
     "build": "npm run clean && rollup -c rollup.config.js",
     "clean-check": "git diff-index --quiet HEAD || (echo 'Git working directory not clean.' && exit 1)",
     "prepare": "husky",
+    "version": "node scripts/verify-changelog-entry.js",
     "prepublishOnly": "npm run build",
     "postpublish": "git push --tags",
     "publish:patch": "npm run clean-check && npm version patch && npm publish",
     "publish:minor": "npm run clean-check && npm version minor && npm publish",
     "publish:major": "npm run clean-check && npm version major && npm publish",
-    "release": "npm run clean-check && npm run prepublish && npm version patch && npm publish"
+    "version:alpha": "npm run clean-check && npm version prerelease --preid=alpha",
+    "version:beta": "npm run clean-check && npm version prerelease --preid=beta",
+    "version:rc": "npm run clean-check && npm version prerelease --preid=rc"
   },
   "lint-staged": {
     "*.{js,jsx,ts,tsx}": [
