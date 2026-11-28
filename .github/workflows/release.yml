@@ -1,0 +1,72 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.14.0
+          cache: 'npm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Ensure npm CLI supports Trusted Publishing (needs >= 11.5.1)
+        run: npm install -g npm@latest
+
+      - name: Determine release channel
+        id: channel
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ "$TAG" == *-alpha* ]]; then
+            NPM_TAG=alpha
+            PRERELEASE=true
+          elif [[ "$TAG" == *-beta* ]]; then
+            NPM_TAG=beta
+            PRERELEASE=true
+          elif [[ "$TAG" == *-rc* ]]; then
+            NPM_TAG=rc
+            PRERELEASE=true
+          else
+            NPM_TAG=latest
+            PRERELEASE=false
+          fi
+          echo "Publishing $TAG under npm dist-tag '$NPM_TAG' (prerelease=$PRERELEASE)"
+          echo "npm_tag=$NPM_TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: npm run build
+
+      - name: Publish to npm (OIDC Trusted Publishing, no token)
+        run: npm publish --provenance --access public --tag ${{ steps.channel.outputs.npm_tag }}
+
+      - name: Prepare release notes from CHANGELOG.md
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$VERSION" != *-* ]]; then
+            awk "/^## \[v${VERSION}\]/{flag=1; print; next} /^## \[/{if(flag) exit} flag" CHANGELOG.md > release_notes.md
+          fi
+          if [ ! -s release_notes.md ]; then
+            echo "_No CHANGELOG.md entry found for this version — see commits below._" > release_notes.md
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: release_notes.md
+          generate_release_notes: true
+          prerelease: ${{ steps.channel.outputs.prerelease }}
